@@ -55,3 +55,17 @@ I track cost and speed using Gemini's usage_metadata and total request duration.
 
 Q8. What did you build, and how does it work?
 I built FinnacleDesk, a Finance Help Desk application that answers employee queries. In Module 1, my main task was implementing call_gemini() in gemini_client.py to connect the app to Gemini. I used Kiro to understand the requirements, plan the execution, and generate the code for API calls, exponential backoff retries, token tracking, and response-time measurement. Afterward, I verified everything using both Kiro and manual test cases.
+
+Module 2:
+
+Q2. How do you know the AI's answer is right?
+Instead of relying on the model's memory, our RAG pipeline first retrieves the most relevant passages from the official handbook using vector similarity search (search()) and passes them as context. Then, a deterministic Python check (found_rule_ids()) verifies any rule IDs mentioned in the AI's reply against the actual retrieved passages, stripping out hallucinated sources like FIN-099 so every displayed citation can be traced directly back to the handbook.
+
+Q6. Which data structure or algorithm does your system rely on, and why?
+The system relies on dense vector embeddings stored in a Chroma vector index, paired with cosine similarity search to match user questions to handbook rules. Each rule and incoming question is converted into a list of numbers representing its semantic meaning, allowing Chroma to quickly measure the angle between vectors and rank the closest matches (1 - cosine distance), even when the user's phrasing doesn't share exact keywords with the policy text.
+
+Q7. What does one answer cost, and how slow is it?
+Each answer costs only a fraction of a cent, driven by two Gemini API calls: embedding the short user question (embed_question()) and generating the reply from the retrieved TOP_K rules, which we track directly using the input and output token counts logged on every response. End-to-end latency is typically 1 to 3 seconds—the local Chroma vector lookup and Python citation check (found_rule_ids()) take only milliseconds, so almost all of the wait time comes from the two Gemini network round-trips and output token generation.
+
+Q8. What did you build, and how did you work?
+I built FinnacleDesk, a Retrieval-Augmented Generation (RAG) Finance help desk that chunks a company policy handbook into individual rules (split_into_rules()), retrieves the closest matches via Chroma vector search (search()), and deterministically filters AI citations (found_rule_ids()) so every answer is grounded in real policy rules without hallucinated sources. I built it iteratively using AI pair programming (Kiro) guided by a structured G.U.I.D.E. workflow—defining requirements and execution plans before writing code, enforcing scope boundaries, and verifying every change against an automated pytest suite and end-to-end CLI/UI checks.
