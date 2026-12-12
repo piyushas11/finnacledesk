@@ -35,11 +35,23 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
-8.
+MODULE 1:
+Q1. Walk me through your architecture. Why this many parts?
+FinnacleDesk is a Finance Help Desk application built on a modular architecture that separates the user interface, request routing, and AI communication. Each component handles one specific task so the app doesn't rely on one large block of code:
+• Chat page (ui/): The frontend where employees enter their questions.
+• Server & Handler (main.py & handler.py): main.py receives incoming requests, and handle(message, asker) in handler.py manages the request flow and response.
+• Model (gemini_client.py): Contains call_gemini(), which communicates with Google's Gemini API.
+• LangSmith: Tracks AI calls, token usage, latency, and cost.
+Separating these components makes it easier to test, debug, and fix errors—like updating the Gemini client without rewriting the UI—and makes it easy to add agents and tools in later modules.
+
+Q4. What happens when the model's API fails or limits you?
+I implemented retry handling using Tenacity with exponential backoff for a maximum of three attempts. If the first attempt fails, the app waits 1 second before retrying, and 2 seconds after the next failure, giving the API time to recover instead of flooding it with requests. If all attempts fail, it raises a GeminiAPIError, which handler.py turns into a friendly error message instead of crashing. I verified this with a live API call where Gemini returned HTTP 503 on the first try and HTTP 200 on the second.
+
+Q5. What data goes to model? and shoud it?
+The application sends only the user's message and a system instruction to Gemini, using made-up dummy data rather than real employee financial records. To keep things secure, the API key is stored in a .env file and accessed via environment variables so it is never hardcoded or exposed. Additionally, the employee ID (asker) is taken from the authenticated request and passed separately to the handler rather than being extracted from the message, keeping identity data separate from the AI payload.
+
+Q7. What does one answer cost, and how slow is it?
+I track cost and speed using Gemini's usage_metadata and total request duration. For one test query, the usage was 82 total tokens (44 input and 38 output). The app also records the total response time in seconds, including retry attempts and wait times, while LangSmith tracks the exact monetary cost per run. Monitoring both metrics helps me see how expensive and slow each answer is and spot ways to optimize it.
+
+Q8. What did you build, and how does it work?
+I built FinnacleDesk, a Finance Help Desk application that answers employee queries. In Module 1, my main task was implementing call_gemini() in gemini_client.py to connect the app to Gemini. I used Kiro to understand the requirements, plan the execution, and generate the code for API calls, exponential backoff retries, token tracking, and response-time measurement. Afterward, I verified everything using both Kiro and manual test cases.
