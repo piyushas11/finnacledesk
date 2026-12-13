@@ -69,3 +69,36 @@ Each answer costs only a fraction of a cent, driven by two Gemini API calls: emb
 
 Q8. What did you build, and how did you work?
 I built FinnacleDesk, a Retrieval-Augmented Generation (RAG) Finance help desk that chunks a company policy handbook into individual rules (split_into_rules()), retrieves the closest matches via Chroma vector search (search()), and deterministically filters AI citations (found_rule_ids()) so every answer is grounded in real policy rules without hallucinated sources. I built it iteratively using AI pair programming (Kiro) guided by a structured G.U.I.D.E. workflow—defining requirements and execution plans before writing code, enforcing scope boundaries, and verifying every change against an automated pytest suite and end-to-end CLI/UI checks.
+
+
+MODULE 3:
+
+Q1. Walk me through your architecture. Why this many parts?
+We split the architecture into four small parts so that user security, AI boundaries, and file reading never mix.
+Here is how a request moves through those pieces:
+1. System Identity (_meta): The app runtime attaches asker_id to hidden request metadata behind the scenes, so the AI can never fake who is asking.
+2. Empty Input Model (GetMyExpenseClaimsInput): A Pydantic model with zero fields ensures the tool takes no arguments, leaving the AI nowhere to pass someone else's ID.
+3. CSV Loader (_load_expense_claims()): A dedicated helper reads data/expense_claims.csv and fails fast if the file is missing or unreadable.
+4. Tool Function (get_my_expense_claims): It checks that asker_id is present, filters and sorts that user's claims newest-first, returns JSON, and logs only to stderr so stdout stays clean.
+
+
+Q3. What is the agent not allowed to do, and how is that enforced?
+The biggest rule here is that the agent can never look up someone else's expense claims, pass an employee ID, or run the tool anonymously. Instead of relying on prompts to ask the AI to "behave," we built hard guardrails straight into the code:
+• No ID inputs: An empty input model (GetMyExpenseClaimsInput) leaves the AI nowhere to pass an employee ID.
+• System-only identity: It grabs asker_id strictly from hidden runtime metadata (_meta), ignoring the AI.
+• No anonymous runs: Missing asker_id immediately throws an error instead of returning default data.
+• Clean output: Logs go strictly to stderr so nothing breaks the stdout connection.
+
+Q5. What data goes to the model, and should it?
+Only the asking employee's own expense claims—and nothing else—go to the model, and yes, that is exactly how it should work.
+Our backend filters the CSV first, so the AI only ever sees that specific person's records (or an empty list [] if they have none). We never pass the full file and ask the AI to filter it, because an AI can be tricked into leaking data sitting in its memory. Once our code guarantees the rows belong strictly to the user, the model needs those fields to calculate totals and answer questions in plain English.
+
+Q7. What does one answer cost, and how slow is it?
+One answer costs only a fraction of a paisa (under ₹0.10) and takes about 1 to 2 seconds to come back.
+Here is what is actually happening behind the scenes for each request:
+• The Cost: Because the tool filters the CSV on your laptop first and only sends a few rows of JSON to the AI model, the token count stays tiny—costing virtually nothing per question.
+• The Speed: Reading a small CSV file locally takes less than a millisecond, and spinning up the local MCP connection takes a brief moment. Almost all of that 1–2 second wait is just the AI model reading the claims and writing a plain-English reply.
+
+Q8. What did you build, and how did you work?
+I built get_my_expense_claims, a secure MCP tool that returns only the asking employee's own expense claims (newest first) by pulling their ID from hidden system metadata (_meta) instead of tool inputs.
+To get there, we clarified edge cases and planned our changes upfront so we only modified server.py, separated CSV loading from tool logic, kept logs strictly off stdout, and verified everything with automated tests.
