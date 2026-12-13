@@ -119,3 +119,17 @@ A refused question costs zero tokens and returns almost instantly since it never
 
 Q8. What did you build, and how did you work?
 I built the privacy guard in guard.py and the LangGraph model-tool agent loop in agent.py for FinnacleDesk. I worked iteratively: first locking down the requirements and execution plan, then building and unit-testing the regex guard on its own before wiring up the LangGraph loop, and finally verifying everything end-to-end with pytest, ask.py, and check.py.
+
+MODULE 4:
+
+Q3. What is the agent not allowed to do, and how is that enforced?
+First, the decision engine is not allowed to call an AI, read files, hit a database, or check the system clock, decide_claim() is enforced as a pure, deterministic Python function that only uses the arguments passed into it (claim, rules, earlier_claims, today). Second, it is never allowed to auto approve anything uncertain or risky: if a claim is even ₹1 over the meal limit or the employee's grade has no known limit, the code explicitly routes it to manager_review instead of AUTO-001.
+
+Q6. Which data structure or algorithm does your system rely on, and why?
+It relies on a hash set of normalized (vendor, expense_date) tuples built once from earlier_claims. Instead of scanning every earlier claim one by one, which gets slower as an employee's history grows, a set checks whether we have seen that exact vendor and date before in a single O(1) lookup.
+
+Q7. What does one answer cost, and how slow is it?
+The decision step itself costs zero AI tokens and runs in microseconds because it is pure in memory Python date subtraction, a dictionary lookup for the grade limit, and an O(1) set lookup for duplicates, with no network or database calls.
+
+Q8. What did you build, and how did you work?
+I built decide_claim() in claim_rules.py to evaluate expense claims against three rules—meal limit (FIN-001), 30-day deadline (FIN-003), and duplicates (FIN-008), and return a clear decision (AUTO-001, FIN-003, FIN-008, or manager_review) with human readable check details. I worked by locking down the edge cases in the requirements first, keeping all changes strictly inside claim_rules.py, and verifying with the 11 locked unit tests in test_module4.py, ask.py, and check.py.
