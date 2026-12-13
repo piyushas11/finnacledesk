@@ -71,7 +71,7 @@ Q8. What did you build, and how did you work?
 I built FinnacleDesk, a Retrieval-Augmented Generation (RAG) Finance help desk that chunks a company policy handbook into individual rules (split_into_rules()), retrieves the closest matches via Chroma vector search (search()), and deterministically filters AI citations (found_rule_ids()) so every answer is grounded in real policy rules without hallucinated sources. I built it iteratively using AI pair programming (Kiro) guided by a structured G.U.I.D.E. workflow—defining requirements and execution plans before writing code, enforcing scope boundaries, and verifying every change against an automated pytest suite and end-to-end CLI/UI checks.
 
 
-MODULE 3:
+MODULE 3A:
 
 Q1. Walk me through your architecture. Why this many parts?
 We split the architecture into four small parts so that user security, AI boundaries, and file reading never mix.
@@ -102,3 +102,20 @@ Here is what is actually happening behind the scenes for each request:
 Q8. What did you build, and how did you work?
 I built get_my_expense_claims, a secure MCP tool that returns only the asking employee's own expense claims (newest first) by pulling their ID from hidden system metadata (_meta) instead of tool inputs.
 To get there, we clarified edge cases and planned our changes upfront so we only modified server.py, separated CSV loading from tool logic, kept logs strictly off stdout, and verified everything with automated tests.
+
+MODULE 3B:
+
+Q1. Walk me through your architecture. Why this many parts?
+The system is split into a pre-check guard (guard.py) and a two-node LangGraph loop (agent.py), with handler.py coordinating them. Keeping the guard separate means unauthorized requests are blocked in pure Python before we ever spend tokens on an AI call. Inside the agent, separating the model step from the tool step keeps the loop clean, predictable, and easy to trace—no extra layers than what's needed to ask, fetch data, and answer.
+
+Q3. What is the agent not allowed to do, and how is that enforced?
+First, it isn't allowed to look up or reveal another employee's expense claims. That’s enforced deterministically in handler.py using guard.refusal_for(), which uses a regex word-boundary check (\b[Ee]\d{3,4}\b) to block any foreign staff ID before the AI model is ever called. Second, it isn't allowed to loop endlessly—a conditional edge right after the model node checks ai_calls < 4 (MAX_AI_CALLS), forcing the graph to stop at 4 calls and fall back to a Finance team message.
+
+Q6. Which data structure or algorithm does your system rely on, and why?
+It relies on a directed cyclic state graph (a LangGraph StateGraph) backed by a shared state dictionary. Using a state machine instead of a loose while loop lets us pass conversation history, step logs, tool results, and token counters cleanly between nodes, while a single conditional edge controls whether the cycle continues or exits.
+
+Q7. What does one answer cost, and how slow is it?
+A refused question costs zero tokens and returns almost instantly since it never hits the model. A normal question usually takes 2 AI calls—one to decide which tool to run and one to write the final answer—plus the MCP tool execution time in between, totaling around a few hundred to a couple thousand tokens and roughly 1 to 3 seconds depending on model latency. Even in the worst case, the 4-call cap keeps both cost and latency strictly bounded.
+
+Q8. What did you build, and how did you work?
+I built the privacy guard in guard.py and the LangGraph model-tool agent loop in agent.py for FinnacleDesk. I worked iteratively: first locking down the requirements and execution plan, then building and unit-testing the regex guard on its own before wiring up the LangGraph loop, and finally verifying everything end-to-end with pytest, ask.py, and check.py.
