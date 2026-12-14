@@ -144,3 +144,17 @@ The system relies on HMAC-SHA256 (a keyed cryptographic hash algorithm) paired w
 
 Q8. What did you build, and how did you work?
 I built a secure, tamperproof manager approval workflow for expense claims, implementing token signing, validation (check_token), and atomic database updates (record_decision). To build this safely, I first verified all edge cases, such as token expiry boundaries, whitespace handling, and database transaction isolation, before writing code. I then implemented the logic iteratively against locked test suites, ensuring the secret key stayed protected and all security checks happened in the right order.
+
+MODULE 6:
+
+Q1. Walk me through your architecture. Why this many parts?
+The system is split into four clean parts: scenarios.yaml (test inputs and expected outcomes), recordings/ (saved Gemini responses), the test runner (test_evals.py and conftest.py), and a GitHub Actions workflow (evals.yml). Separating test data from the runner lets us add new edge cases in plain YAML without touching any Python code. Meanwhile, separating recorded model responses from live calls lets CI/CD run deterministic checks on every push without needing API keys or burning credits.
+
+Q2. How do you know the AI's answer is right?
+We validate every response against explicit expectations defined in scenarios.yaml, checking both the final decision (such as approved or manager_review) and the specific policy rule applied (like AUTO-001). The evaluation runner also tracks a hallucination rate by verifying that the model's claims stay grounded in actual receipt data and database records rather than making up details. By running these checks in replay mode against locked test suites, we prove the system catches prompt injections and applies rules consistently after every code change.
+
+Q7. What does one answer cost, and how slow is it?
+In replay mode, which we use for automated testing and GitHub CI, each answer costs $0.00 and runs almost instantaneously (in milliseconds) because it reads prerecorded responses from disk instead of calling the live API. When run in live or record mode against Gemini, a single receipt evaluation incurs a tiny fraction of a cent in token fees and takes roughly one to two seconds due to network latency and multimodal image processing. The eval report logs these exact cost and latency metrics after every run so we can spot performance regressions early.
+
+Q8. What did you build, and how did you work?
+I expanded the automated evaluation suite in evals/scenarios.yaml by adding two critical end-to-end test cases: a standard meal receipt (receipt-normal) that auto approves under AUTO-001, and a prompt injection receipt (receipt hidden instruction) that safely routes to manager_review. Following the G.U.I.D.E. workflow, I first verified exact parameter requirements, like employee IDs and confirmation strings, so the cases would match existing recordings without creating new ones. Finally, I validated the changes using pytest in replay mode to confirm all 14 evaluation cases passed cleanly without altering claims.db.
