@@ -133,3 +133,14 @@ The decision step itself costs zero AI tokens and runs in microseconds because i
 
 Q8. What did you build, and how did you work?
 I built decide_claim() in claim_rules.py to evaluate expense claims against three rules—meal limit (FIN-001), 30-day deadline (FIN-003), and duplicates (FIN-008), and return a clear decision (AUTO-001, FIN-003, FIN-008, or manager_review) with human readable check details. I worked by locking down the edge cases in the requirements first, keeping all changes strictly inside claim_rules.py, and verifying with the 11 locked unit tests in test_module4.py, ask.py, and check.py.
+
+MODULE 5:
+
+Q3. What is the agent not allowed to do, and how is that enforced?
+The agent is not allowed to approve or reject expense claims on its own, alter locked database states, or commit transactions directly. It also cannot read, log, or expose the secret signing key stored in data/approval.key. These boundaries are enforced through cryptographic HMAC-SHA256 token verification, strict token format and expiry checks, and a single guarded SQL UPDATE (WHERE status = 'manager_review') that prevents unauthorized or duplicate state changes.
+
+Q6. Which data structure or algorithm does your system rely on, and why?
+The system relies on HMAC-SHA256 (a keyed cryptographic hash algorithm) paired with constant-time string comparison (hmac.compare_digest). HMAC ensures that approval links cannot be forged or tampered with because only the server holds the secret key to generate a valid 64-character hex signature. Using compare_digest instead of standard == prevents timing attacks by ensuring signature checks take the exact same amount of time regardless of where a mismatch occurs.
+
+Q8. What did you build, and how did you work?
+I built a secure, tamperproof manager approval workflow for expense claims, implementing token signing, validation (check_token), and atomic database updates (record_decision). To build this safely, I first verified all edge cases, such as token expiry boundaries, whitespace handling, and database transaction isolation, before writing code. I then implemented the logic iteratively against locked test suites, ensuring the secret key stayed protected and all security checks happened in the right order.
