@@ -133,3 +133,12 @@ Follow the classroom G.U.I.D.E. workflow in `.kiro/steering/`. Before you write 
 **Student said:** "Please make sure guide-docs/guide-state.md and audit.md are up to date. Then run git add -A and check the staged files for keys with this one command, which prints file names only: git grep --cached -lE "AIza[0-9A-Za-z_-]{30}|lsv2_[a-z]{2}_". Never open or search .env. If the command lists no files, show me the staged files, then commit with the message "Module 5: the manager decides"."
 
 **Done:** Updated guide-state.md to reflect Finish stage. Preparing to stage files, check for keys, and commit.
+
+**Decision:** Staged 7 files (links.py and 6 guide-docs files). Key check found no matches. Committed with message "Module 5: the manager decides".
+
+## Commit Complete, 2026-12-14T05:33:35Z
+**Student said:** (continuing)
+
+**Done:** Commit c944fce created with 7 files changed, 461 insertions. Module 5 complete.
+
+**Decision:** Module 5 finished.
